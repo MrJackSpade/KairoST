@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   publish:
-    uses: MrJackSpade/Kairo/.github/workflows/app-play-release.yml@ceecd708cd987fd02f29c517f18a70fe6fb8b151
+    uses: MrJackSpade/Kairo/.github/workflows/app-play-release.yml@82f58e19190df3cb1738144cb93a3ea7cc9a0fdc
     with:
       name: KairoST
       package: com.loxifi.kairost

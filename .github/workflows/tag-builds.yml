@@ -22,7 +22,7 @@ jobs:
       contents: write
       actions: write
     # Pinned to the shared commit this repository's shared submodule names.
-    uses: MrJackSpade/Kairo/.github/workflows/app-release.yml@ceecd708cd987fd02f29c517f18a70fe6fb8b151
+    uses: MrJackSpade/Kairo/.github/workflows/app-release.yml@82f58e19190df3cb1738144cb93a3ea7cc9a0fdc
     with:
       module: kairost
       name: KairoST
