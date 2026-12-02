@@ -81,6 +81,8 @@ extern void	FDC_Drive_Set_Enable ( int Drive , bool value );
 extern void	FDC_Drive_Set_NumberOfHeads ( int Drive , int NbrHeads );
 extern void	FDC_InsertFloppy ( int Drive );
 extern void	FDC_EjectFloppy ( int Drive );
+extern void	FDC_MemorySnapShot_KeepDrives ( void ); /* KairoST */
+extern void	FDC_MemorySnapShot_PutBackDrives ( void ); /* KairoST */
 extern void	FDC_SetDriveSide ( uint8_t io_porta_old , uint8_t io_porta_new );
 extern int	FDC_GetBytesPerTrack ( uint8_t Drive , uint8_t Track , uint8_t Side );
 extern int	FDC_GetFloppyDensity ( uint8_t Drive );

@@ -1410,6 +1410,20 @@ void	FDC_InsertFloppy ( int Drive )
  * This function is called when a floppy is ejected from a drive
  * using the UI or command line parameters
  */
+/* KairoST: the drives' state as a snapshot restored it, kept across the floppy restore's eject
+ * and insert of its disks, which reset it (Floppy_MemorySnapShot_Capture, KairoST#98). */
+static FDC_DRIVE_STRUCT FDC_DRIVES_Restored[ MAX_FLOPPYDRIVES ];
+
+void	FDC_MemorySnapShot_KeepDrives ( void )
+{
+	memcpy ( FDC_DRIVES_Restored , FDC_DRIVES , sizeof ( FDC_DRIVES ) );
+}
+
+void	FDC_MemorySnapShot_PutBackDrives ( void )
+{
+	memcpy ( FDC_DRIVES , FDC_DRIVES_Restored , sizeof ( FDC_DRIVES ) );
+}
+
 void	FDC_EjectFloppy ( int Drive )
 {
 	LOG_TRACE ( TRACE_FDC , "fdc eject drive=%d\n" , Drive );

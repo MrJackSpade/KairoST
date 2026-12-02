@@ -9,6 +9,7 @@
 
 #include <inttypes.h>
 #include <stdlib.h>
+#include <stdbool.h> /* KairoST: Hatari_Rand_MemorySnapShot_Capture */
 
 
 #define CRC32_POLY	0x04c11db7	/* IEEE 802.3 recommendation */
@@ -21,5 +22,6 @@ extern void	crc16_add_byte		( uint16_t *crc , uint8_t c );
 
 void		Hatari_srand		( unsigned int seed );
 extern int	Hatari_rand		( void );
+extern void	Hatari_Rand_MemorySnapShot_Capture ( bool bSave ); /* KairoST */
 
 #endif		/* HATARI_UTILS_H */

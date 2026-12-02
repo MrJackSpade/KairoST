@@ -12,6 +12,7 @@
 const char Utils_fileid[] = "Hatari utils.c";
 
 #include "utils.h"
+#include "memorySnapShot.h" /* KairoST */
 
 
 /************************************************************************/
@@ -108,15 +109,29 @@ void	crc16_add_byte ( uint16_t *crc , uint8_t c )
 /* routines.								*/
 /************************************************************************/
 
+/* KairoST: Hatari's own generator, whose state a memory snapshot holds, so a restored machine
+ * draws the numbers the saved one would have drawn (KairoST#98). */
+static uint64_t Hatari_RandState = 0x9e3779b97f4a7c15ULL;
+
 void	Hatari_srand ( unsigned int seed )
 {
-	srand(seed);
+	/* The constant is odd and the shifted seed even, so the state is never 0, where xorshift stays */
+	Hatari_RandState = ( (uint64_t)seed << 1 ) ^ 0x9e3779b97f4a7c15ULL;
 }
 
 
 int	Hatari_rand ( void )
 {
-	return rand();
+	Hatari_RandState ^= Hatari_RandState << 13;
+	Hatari_RandState ^= Hatari_RandState >> 7;
+	Hatari_RandState ^= Hatari_RandState << 17;
+	return (int)( Hatari_RandState >> 33 );	/* 0 to 2^31-1, as rand() may give */
+}
+
+/* KairoST: the generator's state, in a memory snapshot. */
+void	Hatari_Rand_MemorySnapShot_Capture ( bool bSave )
+{
+	MemorySnapShot_Store(&Hatari_RandState, sizeof(Hatari_RandState));
 }
 
 

@@ -127,7 +127,10 @@ void Floppy_MemorySnapShot_Capture(bool bSave)
 
 	/* If restoring then eject old drives first! */
 	if (!bSave)
+	{
+		FDC_MemorySnapShot_KeepDrives();	/* KairoST: the eject and insert reset them */
 		Floppy_EjectBothDrives();
+	}
 
 	/* Save/Restore details */
 	for (i = 0; i < MAX_FLOPPYDRIVES; i++)
@@ -157,6 +160,8 @@ void Floppy_MemorySnapShot_Capture(bool bSave)
 		if ( !bSave && ( EmulationDrives[i].bDiskInserted ) )
 			FDC_InsertFloppy ( i );
 	}
+	if (!bSave)
+		FDC_MemorySnapShot_PutBackDrives();	/* KairoST */
 }
 
 

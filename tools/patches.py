@@ -357,6 +357,88 @@ HATARI_TEMP_FILE = [
      '\tfh = tmpfile();            /* Open temporary file */\n#endif\n'),
 ]
 
+# Hatari's random numbers (Hatari_rand: the FDC's index pulse and unreadable bytes, the IKBD's reply
+# delays, MFP jitter) came from the C library's rand(), whose state no snapshot holds: a restored
+# machine drew the numbers that followed the last draw before the restore, not those that followed
+# the save, so a state saved during a disk load replayed apart from the saved run (Gemcell saved at
+# frame 600 dealt another hand). Hatari draws from its own generator (xorshift64), whose state is in
+# the snapshot. KairoST#98.
+HATARI_SNAPSHOT_RANDOM = [
+    ('hatari/src/utils.c',
+     'void\tHatari_srand ( unsigned int seed )\n{\n\tsrand(seed);\n}\n',
+     '/* KairoST: Hatari\'s own generator, whose state a memory snapshot holds, so a restored machine\n'
+     ' * draws the numbers the saved one would have drawn (KairoST#98). */\n'
+     'static uint64_t Hatari_RandState = 0x9e3779b97f4a7c15ULL;\n\n'
+     'void\tHatari_srand ( unsigned int seed )\n{\n'
+     '\t/* The constant is odd and the shifted seed even, so the state is never 0, where xorshift stays */\n'
+     '\tHatari_RandState = ( (uint64_t)seed << 1 ) ^ 0x9e3779b97f4a7c15ULL;\n}\n'),
+    ('hatari/src/utils.c',
+     'int\tHatari_rand ( void )\n{\n\treturn rand();\n}\n',
+     'int\tHatari_rand ( void )\n{\n'
+     '\tHatari_RandState ^= Hatari_RandState << 13;\n'
+     '\tHatari_RandState ^= Hatari_RandState >> 7;\n'
+     '\tHatari_RandState ^= Hatari_RandState << 17;\n'
+     '\treturn (int)( Hatari_RandState >> 33 );\t/* 0 to 2^31-1, as rand() may give */\n}\n\n'
+     '/* KairoST: the generator\'s state, in a memory snapshot. */\n'
+     'void\tHatari_Rand_MemorySnapShot_Capture ( bool bSave )\n{\n'
+     '\tMemorySnapShot_Store(&Hatari_RandState, sizeof(Hatari_RandState));\n}\n'),
+    ('hatari/src/utils.c',
+     '#include "utils.h"\n',
+     '#include "utils.h"\n#include "memorySnapShot.h" /* KairoST */\n'),
+    ('hatari/src/includes/utils.h',
+     '#include <stdlib.h>\n',
+     '#include <stdlib.h>\n#include <stdbool.h> /* KairoST: Hatari_Rand_MemorySnapShot_Capture */\n'),
+    ('hatari/src/includes/utils.h',
+     'extern int\tHatari_rand\t\t( void );\n',
+     'extern int\tHatari_rand\t\t( void );\n'
+     'extern void\tHatari_Rand_MemorySnapShot_Capture ( bool bSave ); /* KairoST */\n'),
+    ('hatari/src/memorySnapShot.c',
+     '\t\tSCU_MemorySnapShot_Capture(true);\n',
+     '\t\tSCU_MemorySnapShot_Capture(true);\n'
+     '\t\tHatari_Rand_MemorySnapShot_Capture(true);\t/* KairoST */\n'),
+    ('hatari/src/memorySnapShot.c',
+     '\t\tSCU_MemorySnapShot_Capture(false);\n',
+     '\t\tSCU_MemorySnapShot_Capture(false);\n'
+     '\t\tHatari_Rand_MemorySnapShot_Capture(false);\t/* KairoST */\n'),
+    ('hatari/src/memorySnapShot.c',
+     '#include "hatari-glue.h"\n',
+     '#include "hatari-glue.h"\n#include "utils.h" /* KairoST */\n'),
+]
+
+# A snapshot restore puts the FDC back (FDC_MemorySnapShot_Capture), then the floppies: it ejects
+# both drives and inserts each saved disk again (Floppy_MemorySnapShot_Capture), and the eject and
+# insert reset the FDC's restored drive state: the index pulse's time (a new random rotation while
+# the motor runs, or none), whether a disk is in, and the disk-change signal. A state saved while
+# the motor ran then read its sectors at other times than the saved run (Gemcell saved at frame
+# 600, during its load). The floppy restore keeps the drives' restored state and puts it back after
+# inserting the disks. KairoST#98.
+HATARI_SNAPSHOT_FDC_DRIVES = [
+    ('hatari/src/includes/fdc.h',
+     'extern void\tFDC_EjectFloppy ( int Drive );\n',
+     'extern void\tFDC_EjectFloppy ( int Drive );\n'
+     'extern void\tFDC_MemorySnapShot_KeepDrives ( void ); /* KairoST */\n'
+     'extern void\tFDC_MemorySnapShot_PutBackDrives ( void ); /* KairoST */\n'),
+    ('hatari/src/fdc.c',
+     'void\tFDC_EjectFloppy ( int Drive )\n{\n',
+     '/* KairoST: the drives\' state as a snapshot restored it, kept across the floppy restore\'s eject\n'
+     ' * and insert of its disks, which reset it (Floppy_MemorySnapShot_Capture, KairoST#98). */\n'
+     'static FDC_DRIVE_STRUCT FDC_DRIVES_Restored[ MAX_FLOPPYDRIVES ];\n\n'
+     'void\tFDC_MemorySnapShot_KeepDrives ( void )\n{\n'
+     '\tmemcpy ( FDC_DRIVES_Restored , FDC_DRIVES , sizeof ( FDC_DRIVES ) );\n}\n\n'
+     'void\tFDC_MemorySnapShot_PutBackDrives ( void )\n{\n'
+     '\tmemcpy ( FDC_DRIVES , FDC_DRIVES_Restored , sizeof ( FDC_DRIVES ) );\n}\n\n'
+     'void\tFDC_EjectFloppy ( int Drive )\n{\n'),
+    ('hatari/src/floppy.c',
+     '\t/* If restoring then eject old drives first! */\n\tif (!bSave)\n\t\tFloppy_EjectBothDrives();\n',
+     '\t/* If restoring then eject old drives first! */\n\tif (!bSave)\n\t{\n'
+     '\t\tFDC_MemorySnapShot_KeepDrives();\t/* KairoST: the eject and insert reset them */\n'
+     '\t\tFloppy_EjectBothDrives();\n\t}\n'),
+    ('hatari/src/floppy.c',
+     '\t\tif ( !bSave && ( EmulationDrives[i].bDiskInserted ) )\n\t\t\tFDC_InsertFloppy ( i );\n\t}\n}\n',
+     '\t\tif ( !bSave && ( EmulationDrives[i].bDiskInserted ) )\n\t\t\tFDC_InsertFloppy ( i );\n\t}\n'
+     '\tif (!bSave)\n\t\tFDC_MemorySnapShot_PutBackDrives();\t/* KairoST */\n}\n'),
+]
+
 PATCHES = {
     'hatari-emutos-welcome': HATARI_EMUTOS_WELCOME,
     'hatari-fdc-motor': HATARI_FDC_MOTOR,
@@ -373,4 +455,6 @@ PATCHES = {
     'sdl-no-java': SDL_NO_JAVA,
     'hatari-guest-input': HATARI_GUEST_INPUT,
     'hatari-border-top': HATARI_BORDER_TOP,
+    'hatari-snapshot-random': HATARI_SNAPSHOT_RANDOM,
+    'hatari-snapshot-fdc-drives': HATARI_SNAPSHOT_FDC_DRIVES,
 }

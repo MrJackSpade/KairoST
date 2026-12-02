@@ -72,8 +72,14 @@ struct Shot {
 } // namespace
 
 int main(int argc, char **argv) {
-    if (argc != 7)
-        return fail("usage: state_slots <tos image> <work folder> <floppy image> <monitor> <frames before> <frames between>");
+    if (argc != 7 && !(argc == 9 && std::string(argv[7]) == "--snapshots"))
+        return fail("usage: state_slots <tos image> <work folder> <floppy image> <monitor> <frames before> <frames between> "
+                    "[--snapshots <frames>]");
+    // --snapshots <n>: after each of the first n frames of the run after the first save and of the
+    // replay, save a state (snap-run-<frame> and snap-replay-<frame>); a save runs a frame, the same
+    // in both, so the two runs stay alike. The first frame whose two states differ names what a load
+    // did not restore.
+    const long snapshots = argc == 9 ? std::atol(argv[8]) : 0;
     Config config;
     config.tos = argv[1];
     config.home = argv[2];
@@ -111,6 +117,18 @@ int main(int argc, char **argv) {
     const std::string first = work + "/slot1.state", second = work + "/slot2.state";
     if (!run(before, nullptr)) return fail("stopped before the first save: " + error);
     if (!machine->save_state(first, error)) return fail("first save: " + error);
+    if (snapshots > 0) {
+        for (const char *run_name : {"run", "replay"}) {
+            if (std::string(run_name) == "replay" && !machine->load_state(first, error)) return fail("load: " + error);
+            for (long frame = 1; frame <= snapshots; ++frame) {
+                if (!run(1, nullptr)) return fail(std::string("stopped in the ") + run_name + ": " + error);
+                const std::string snap = work + "/snap-" + run_name + "-" + std::to_string(frame) + ".state";
+                if (!machine->save_state(snap, error)) return fail("snapshot: " + error);
+            }
+        }
+        std::printf("wrote %ld snapshots of each run\n", snapshots);
+        return 0;
+    }
     const Shot saved1 = shot("saved-1");
     std::vector<uint64_t> original;
     if (!run(between, &original)) return fail("stopped between the saves: " + error);

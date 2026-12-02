@@ -58,6 +58,7 @@ const char MemorySnapShot_fileid[] = "Hatari memorySnapShot.c";
 #include "falcon/videl.h"
 #include "statusbar.h"
 #include "hatari-glue.h"
+#include "utils.h" /* KairoST */
 
 
 #define VERSION_STRING      "2.6.1"   /* Version number of compatible memory snapshots - Always 6 bytes (inc' NULL) */
@@ -391,6 +392,7 @@ void MemorySnapShot_Capture_Do(void)
 		ScreenConv_MemorySnapShot_Capture(true);
 		SCC_MemorySnapShot_Capture(true);
 		SCU_MemorySnapShot_Capture(true);
+		Hatari_Rand_MemorySnapShot_Capture(true);	/* KairoST */
 
 		/* end marker */
 		MemorySnapShot_Store(&magic, sizeof(magic));
@@ -491,6 +493,7 @@ void MemorySnapShot_Restore_Do(void)
 		ScreenConv_MemorySnapShot_Capture(false);
 		SCC_MemorySnapShot_Capture(false);
 		SCU_MemorySnapShot_Capture(false);
+		Hatari_Rand_MemorySnapShot_Capture(false);	/* KairoST */
 
 		/* version string check catches release-to-release
 		 * state changes, bCaptureError catches too short
