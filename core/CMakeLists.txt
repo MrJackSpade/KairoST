@@ -162,8 +162,10 @@ add_library(kairost_core STATIC st_machine.cpp hatari_library.cpp atari_hd_image
 # The shared frontend's native sources are public: the host executables compile its state paths too.
 target_include_directories(kairost_core PUBLIC "${CMAKE_CURRENT_LIST_DIR}" "${CMAKE_CURRENT_LIST_DIR}/../shared/frontend/src/main/cpp"
     PRIVATE "${CMAKE_CURRENT_LIST_DIR}/kairo")
-# The app has the shared state paths in its machine library; these executables compile them.
-set(KAIRO_STATE_PATHS "${CMAKE_CURRENT_LIST_DIR}/../shared/frontend/src/main/cpp/kairo/state_paths.cpp")
+# The app has the shared state paths and MIDI output in its machine library; these executables
+# compile them (st_machine.cpp sends the guest's MIDI bytes to kairo_midi_out_byte).
+set(KAIRO_SHARED_CPP "${CMAKE_CURRENT_LIST_DIR}/../shared/frontend/src/main/cpp/kairo")
+set(KAIRO_HOST_SHARED "${KAIRO_SHARED_CPP}/state_paths.cpp" "${KAIRO_SHARED_CPP}/midi_bytes.cpp" "${KAIRO_SHARED_CPP}/midi_out.cpp")
 target_compile_definitions(kairost_core PRIVATE KAIROST_HATARI_FILE="$<TARGET_FILE_NAME:kairost_hatari>")
 add_dependencies(kairost_core kairost_hatari)
 if(ANDROID)
@@ -174,7 +176,7 @@ endif()
 # the NDK, for the device, beside the Hatari library it loads.
 option(KAIROST_TOOLS "Build the measurement tool on Android" OFF)
 if(NOT ANDROID OR KAIROST_TOOLS)
-    add_executable(game_profile test/game_profile.cpp "${KAIRO_STATE_PATHS}")
+    add_executable(game_profile test/game_profile.cpp "${KAIRO_HOST_SHARED}")
     target_link_libraries(game_profile PRIVATE kairost_core)
     if(WIN32)
         target_link_options(game_profile PRIVATE -static)
@@ -184,9 +186,15 @@ endif()
 # The TOS pass's runner (test/tos_pass_run.cpp, tools/tos_pass.py). The boot tests are the shared
 # PC boot test's (shared/tools/test-core.ps1).
 if(NOT ANDROID)
-    add_executable(tos_pass_run test/tos_pass_run.cpp "${KAIRO_STATE_PATHS}")
+    add_executable(tos_pass_run test/tos_pass_run.cpp "${KAIRO_HOST_SHARED}")
     target_link_libraries(tos_pass_run PRIVATE kairost_core)
     if(WIN32)
         target_link_options(tos_pass_run PRIVATE -static)
+    endif()
+    # Saved states on the host (test/state_slots.cpp, KairoST#97).
+    add_executable(state_slots test/state_slots.cpp "${KAIRO_HOST_SHARED}")
+    target_link_libraries(state_slots PRIVATE kairost_core)
+    if(WIN32)
+        target_link_options(state_slots PRIVATE -static)
     endif()
 endif()
