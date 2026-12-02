@@ -62,6 +62,12 @@ const char MemorySnapShot_fileid[] = "Hatari memorySnapShot.c";
 
 
 #define VERSION_STRING      "2.6.1"   /* Version number of compatible memory snapshots - Always 6 bytes (inc' NULL) */
+/* KairoST: its snapshots are Hatari 2.6.1's with the random generator's state after the rest
+ * (Hatari_Rand_MemorySnapShot_Capture, KairoST#98), marked by their own version string. A 2.6.1
+ * snapshot, as every KairoST release before saved, restores as before, without it. */
+#define KAIROST_VERSION_STRING "KST.1"
+_Static_assert(sizeof(KAIROST_VERSION_STRING) == sizeof(VERSION_STRING), "the version string is always 6 bytes");
+static bool bKairoStLayout;	/* KairoST: whether the open snapshot holds the generator's state */
 #define SNAPSHOT_MAGIC      0xDeadBeef
 
 #if HAVE_LIBZ
@@ -196,6 +202,8 @@ static bool MemorySnapShot_OpenFile(const char *pszFileName, bool bSave, bool bC
 		}
 		bCaptureSave = true;
 		/* Store version string */
+		bKairoStLayout = true;	/* KairoST */
+		memcpy(VersionString, KAIROST_VERSION_STRING, sizeof(VersionString));
 		MemorySnapShot_Store(VersionString, sizeof(VersionString));
 		/* Store CPU core version */
 		CpuCore = CORE_VERSION;
@@ -215,7 +223,9 @@ static bool MemorySnapShot_OpenFile(const char *pszFileName, bool bSave, bool bC
 		/* Restore version string */
 		MemorySnapShot_Store(VersionString, sizeof(VersionString));
 		/* Does match current version? */
-		if (strcmp(VersionString, VERSION_STRING))
+		/* KairoST: its own layout, or Hatari 2.6.1's (KairoST releases before KairoST#98) */
+		bKairoStLayout = !strcmp(VersionString, KAIROST_VERSION_STRING);
+		if (!bKairoStLayout && strcmp(VersionString, VERSION_STRING))
 		{
 			/* No, inform user and error */
 			Log_AlertDlg(LOG_ERROR,
@@ -493,7 +503,8 @@ void MemorySnapShot_Restore_Do(void)
 		ScreenConv_MemorySnapShot_Capture(false);
 		SCC_MemorySnapShot_Capture(false);
 		SCU_MemorySnapShot_Capture(false);
-		Hatari_Rand_MemorySnapShot_Capture(false);	/* KairoST */
+		if (bKairoStLayout)	/* KairoST: a 2.6.1 snapshot does not hold it */
+			Hatari_Rand_MemorySnapShot_Capture(false);
 
 		/* version string check catches release-to-release
 		 * state changes, bCaptureError catches too short

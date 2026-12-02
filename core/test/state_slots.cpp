@@ -72,14 +72,23 @@ struct Shot {
 } // namespace
 
 int main(int argc, char **argv) {
-    if (argc != 7 && !(argc == 9 && std::string(argv[7]) == "--snapshots"))
-        return fail("usage: state_slots <tos image> <work folder> <floppy image> <monitor> <frames before> <frames between> "
-                    "[--snapshots <frames>]");
+    const std::string usage = "usage: state_slots <tos image> <work folder> <floppy image> <monitor> <frames before> "
+                              "<frames between> [--snapshots <frames>] [--load <state>]";
+    if (argc < 7) return fail(usage);
     // --snapshots <n>: after each of the first n frames of the run after the first save and of the
     // replay, save a state (snap-run-<frame> and snap-replay-<frame>); a save runs a frame, the same
     // in both, so the two runs stay alike. The first frame whose two states differ names what a load
     // did not restore.
-    const long snapshots = argc == 9 ? std::atol(argv[8]) : 0;
+    long snapshots = 0;
+    // --load <state>: load this file in place of the first save, such as the first save of an
+    // earlier run in an older build's layout (a state an earlier release saved).
+    std::string load_instead;
+    for (int i = 7; i < argc; ++i) {
+        const std::string option = argv[i];
+        if (option == "--snapshots" && i + 1 < argc) snapshots = std::atol(argv[++i]);
+        else if (option == "--load" && i + 1 < argc) load_instead = argv[++i];
+        else return fail(usage);
+    }
     Config config;
     config.tos = argv[1];
     config.home = argv[2];
@@ -135,7 +144,7 @@ int main(int argc, char **argv) {
     if (!machine->save_state(second, error)) return fail("second save: " + error);
     const Shot saved2 = shot("saved-2");
 
-    if (!machine->load_state(first, error)) return fail("load: " + error);
+    if (!machine->load_state(load_instead.empty() ? first : load_instead, error)) return fail("load: " + error);
     const Shot loaded1 = shot("loaded-1");
     std::vector<uint64_t> replay;
     if (!run(between, &replay)) return fail("stopped after the load: " + error);

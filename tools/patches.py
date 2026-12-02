@@ -399,7 +399,32 @@ HATARI_SNAPSHOT_RANDOM = [
     ('hatari/src/memorySnapShot.c',
      '\t\tSCU_MemorySnapShot_Capture(false);\n',
      '\t\tSCU_MemorySnapShot_Capture(false);\n'
-     '\t\tHatari_Rand_MemorySnapShot_Capture(false);\t/* KairoST */\n'),
+     '\t\tif (bKairoStLayout)\t/* KairoST: a 2.6.1 snapshot does not hold it */\n'
+     '\t\t\tHatari_Rand_MemorySnapShot_Capture(false);\n'),
+    # Snapshots saved by every KairoST release before this change are Hatari 2.6.1's and must still
+    # load: KairoST's own snapshots carry their own version string, and a 2.6.1 snapshot restores
+    # as before, without the generator's state (it has none to give).
+    ('hatari/src/memorySnapShot.c',
+     '#define VERSION_STRING      "2.6.1"   /* Version number of compatible memory snapshots - Always 6 bytes (inc\' NULL) */\n',
+     '#define VERSION_STRING      "2.6.1"   /* Version number of compatible memory snapshots - Always 6 bytes (inc\' NULL) */\n'
+     '/* KairoST: its snapshots are Hatari 2.6.1\'s with the random generator\'s state after the rest\n'
+     ' * (Hatari_Rand_MemorySnapShot_Capture, KairoST#98), marked by their own version string. A 2.6.1\n'
+     ' * snapshot, as every KairoST release before saved, restores as before, without it. */\n'
+     '#define KAIROST_VERSION_STRING "KST.1"\n'
+     '_Static_assert(sizeof(KAIROST_VERSION_STRING) == sizeof(VERSION_STRING), "the version string is always 6 bytes");\n'
+     'static bool bKairoStLayout;\t/* KairoST: whether the open snapshot holds the generator\'s state */\n'),
+    ('hatari/src/memorySnapShot.c',
+     '\t\tbCaptureSave = true;\n\t\t/* Store version string */\n\t\tMemorySnapShot_Store(VersionString, sizeof(VersionString));\n',
+     '\t\tbCaptureSave = true;\n\t\t/* Store version string */\n'
+     '\t\tbKairoStLayout = true;\t/* KairoST */\n'
+     '\t\tmemcpy(VersionString, KAIROST_VERSION_STRING, sizeof(VersionString));\n'
+     '\t\tMemorySnapShot_Store(VersionString, sizeof(VersionString));\n'),
+    ('hatari/src/memorySnapShot.c',
+     '\t\t/* Does match current version? */\n\t\tif (strcmp(VersionString, VERSION_STRING))\n',
+     '\t\t/* Does match current version? */\n'
+     '\t\t/* KairoST: its own layout, or Hatari 2.6.1\'s (KairoST releases before KairoST#98) */\n'
+     '\t\tbKairoStLayout = !strcmp(VersionString, KAIROST_VERSION_STRING);\n'
+     '\t\tif (!bKairoStLayout && strcmp(VersionString, VERSION_STRING))\n'),
     ('hatari/src/memorySnapShot.c',
      '#include "hatari-glue.h"\n',
      '#include "hatari-glue.h"\n#include "utils.h" /* KairoST */\n'),
